@@ -94,6 +94,8 @@ No environment setup required. Download the pre-built installer for your platfor
 | <img src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/windows.svg" width="36" height="36" alt="Windows" /> | <img src="https://simpleicons.org/icons/apple.svg" width="36" height="36" alt="macOS" /> | <img src="https://simpleicons.org/icons/linux.svg" width="36" height="36" alt="Linux" /> |
 | [Setup.exe](https://github.com/LDJ-creat/video-helper/releases/latest) | [dmg/zip](https://github.com/LDJ-creat/video-helper/releases/latest) | [AppImage](https://github.com/LDJ-creat/video-helper/releases/latest) |
 
+> **macOS installation** — If macOS says the app is damaged and can’t be opened, see the [macOS installation FAQ](#macos-installation).
+
 ---
 
 ### 🐳 Option 2: Deploy with Docker
@@ -261,6 +263,19 @@ A: For long videos, we use a MapReduce strategy: the video content is split and 
 **Q: Do I have to use cloud ASR?**
 A: No. Local faster-whisper transcription works out of the box. If you enable cloud ASR in Settings and provide an API key, the pipeline prefers cloud services for speed and accuracy; when cloud is unavailable it can fall back to local transcription (fallback can be disabled in Settings). Enabling cloud ASR uploads audio to third-party services — consider privacy and billing.
 
+
+<a id="macos-installation"></a>
+**Q: What if macOS says Video Helper is damaged and can’t be opened?**
+A: The current macOS release has not been notarized by Apple, and macOS may show this warning on first launch. Make sure you downloaded the app from this project’s [GitHub Releases](https://github.com/LDJ-creat/video-helper/releases/latest).
+
+1. Open the `.dmg` or extract the `.zip`, then move `Video Helper.app` to the Applications folder.
+2. Open Terminal and run the following command to remove the quarantine attribute from the app. If you installed it elsewhere, replace the quoted path with the actual path to the `.app`.
+
+   ```bash
+   sudo xattr -r -d com.apple.quarantine "/Applications/Video Helper.app"
+   ```
+
+3. When the command finishes, open `Video Helper.app` again in Finder.
 
 ---
 *Created with ❤️ by the Open Source Community*
