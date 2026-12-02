@@ -94,6 +94,8 @@ https://github.com/user-attachments/assets/708b6ee1-0e4f-4cf7-b153-b0c713d6331f
 | <img src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/windows.svg" width="36" height="36" alt="Windows" /> | <img src="https://simpleicons.org/icons/apple.svg" width="36" height="36" alt="macOS" /> | <img src="https://simpleicons.org/icons/linux.svg" width="36" height="36" alt="Linux" /> |
 | [Setup.exe](https://github.com/LDJ-creat/video-helper/releases/latest) | [dmg/zip](https://github.com/LDJ-creat/video-helper/releases/latest) | [AppImage](https://github.com/LDJ-creat/video-helper/releases/latest) |
 
+> **macOS 安装提示**：如遇到「已损坏，无法打开」，请参阅 [macOS 安装常见问题](#macos-installation)。
+
 ---
 
 ### 🐳 方式二：Docker 部署
@@ -265,6 +267,19 @@ A: 对于长视频，我们采用 MapReduce 策略：先将视频内容进行拆
 **Q: 是否必须使用云端 ASR？**
 A: 不是。默认可在本地使用 faster-whisper 转写。若在设置中启用云端 ASR 并配置 API Key，系统会优先调用云端服务以提升速度与准确率；云端不可用时会自动降级到本地转写（可在设置中关闭 fallback）。启用云端时音频会上传至第三方，请注意隐私与费用。
 
+
+<a id="macos-installation"></a>
+**Q: macOS 提示 Video Helper「已损坏，无法打开」怎么办？**
+A: 当前 macOS 发行版尚未通过 Apple 公证，首次打开时可能出现此提示。请确认安装包来自本项目的 [GitHub Releases](https://github.com/LDJ-creat/video-helper/releases/latest)。
+
+1. 打开 `.dmg` 或解压 `.zip`，将 `Video Helper.app` 移到「应用程序」文件夹。
+2. 打开「终端」，运行以下命令，移除该应用的隔离属性。若应用装在其他位置，请将引号内的路径换成 `.app` 的实际路径。
+
+   ```bash
+   sudo xattr -r -d com.apple.quarantine "/Applications/Video Helper.app"
+   ```
+
+3. 命令执行完毕后，在 Finder 中重新打开 `Video Helper.app`。
 
 ---
 *Created with ❤️ by the Open Source Community*
