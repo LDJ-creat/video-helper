@@ -111,7 +111,7 @@ data: {"eventId":"13","tsMs":1738030000456,"jobId":"...","projectId":"...","stag
 ```
 
 ## 项目级接口
- - 健康检查接口：用于前端判断服务可用性、依赖是否就绪（例如 ffmpeg/yt-dlp/模型可用性）。
+- `GET /api/v1/health` 返回服务状态和 FFmpeg、yt-dlp 的依赖检测结果。首次请求启动后台 yt-dlp 检测，检测期间 `dependencies.ytDlp.state` 为 `pending`，`ready` 为 `false`。客户端可短轮询，直到检测完成。失败时可用 `state` 区分 `missing`（缺失）、`timeout`（超时）和 `failed`（执行失败）。
 
 ## 业务逻辑接口
 
@@ -677,6 +677,9 @@ Response：`{"ok": true}`
 **POST /api/v1/settings/llm/active/test**
 
 功能：对当前 active selection 做最小连通性测试（例如一次轻量 chat/completions）。
+也可以调用 `POST /api/v1/settings/llm/providers/{provider_id}/test`，通过请求体的 `modelId` 测试指定模型。
+
+两个入口使用相同的错误结构。供应商有返回错误消息时，`error.message` 提供其原文。`error.details` 可包含 `providerStatus`（上游 HTTP 状态）、`providerCode` 和 `providerType`。本地 API 的 HTTP 状态和 `details.reason` 继续按原有规则返回。错误正文为空、为代理 HTML 或超过 16 KiB 时，`error.message` 回退到上游 HTTP 状态。请求未收到 HTTP 响应时，返回检测到的连接错误。
 
 Response（示例）：
 

@@ -86,6 +86,23 @@ def maybe_bundle_external_executables(resources_dir: Path) -> None:
     # Homebrew ffmpeg is usually dynamically linked and may not be runnable after
     # being copied into the app bundle.
     ci_ffmpeg_dir = PROJECT_ROOT / "_ci" / "ffmpeg"
+    macos_ytdlp_dir = PROJECT_ROOT / "_ci" / "ytdlp" / "macos"
+    bundle_macos_ytdlp = sys.platform == "darwin" and macos_ytdlp_dir.is_dir()
+
+    if bundle_macos_ytdlp:
+        executable = macos_ytdlp_dir / "yt-dlp_macos"
+        if not (macos_ytdlp_dir / "_internal").is_dir() or not executable.is_file() or not os.access(executable, os.X_OK):
+            raise RuntimeError("Expected the executable and _internal directory from yt-dlp_macos.zip")
+        # Keep the downloader's PyInstaller libraries separate from the backend's.
+        shutil.copytree(macos_ytdlp_dir, internal_dir / "yt-dlp-macos", symlinks=True)
+        launcher = internal_dir / "yt-dlp"
+        launcher.write_text(
+            '#!/bin/sh\n'
+            'exec "$(/usr/bin/dirname "$0")/yt-dlp-macos/yt-dlp_macos" "$@"\n',
+            encoding="utf-8",
+        )
+        launcher.chmod(0o755)
+        print(f"\n[fix] Bundled yt-dlp directory: {macos_ytdlp_dir}")
 
     exe_suffix = ".exe" if os.name == "nt" else ""
 
@@ -138,6 +155,8 @@ def maybe_bundle_external_executables(resources_dir: Path) -> None:
     ]
 
     for tool_name, dest_name, candidates in tools:
+        if tool_name == "yt-dlp" and bundle_macos_ytdlp:
+            continue
         src = _pick_first_existing(candidates)
         if not src:
             continue

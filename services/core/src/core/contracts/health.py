@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from .primitives import TsMs
 
 
 # ---- Frozen external response schema (200-only) ----
+
+DependencyState = Literal["pending", "missing", "timeout", "failed"]
 
 
 class DependencyCheck(TypedDict):
@@ -14,6 +16,7 @@ class DependencyCheck(TypedDict):
     version: str | None
     message: str | None
     actions: list[str]
+    state: NotRequired[DependencyState]
 
 
 class HealthResponse(TypedDict):
@@ -32,11 +35,15 @@ class DependencyProbe:
     version: str | None = None
     message: str | None = None
     actions: list[str] = field(default_factory=list)
+    state: DependencyState | None = None
 
     def to_payload(self) -> DependencyCheck:
-        return {
+        payload: DependencyCheck = {
             "ok": self.ok,
             "version": self.version,
             "message": self.message,
             "actions": list(self.actions),
         }
+        if self.state is not None:
+            payload["state"] = self.state
+        return payload

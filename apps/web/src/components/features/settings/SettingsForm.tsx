@@ -37,6 +37,33 @@ function mergeCatalogAndRemoteModels(catalogModels: Model[], remote: RemoteModel
     return Array.from(byId.values());
 }
 
+function ConnectionTestFailure({ error }: { error: unknown }) {
+    const t = useTranslations("Settings");
+    const envelope = typeof error === "object" && error !== null && "error" in error ? error.error : null;
+    const payload = typeof envelope === "object" && envelope !== null ? envelope : null;
+    const details = payload && "details" in payload && typeof payload.details === "object" ? payload.details : null;
+    const message = payload && "message" in payload && typeof payload.message === "string"
+        ? payload.message
+        : error instanceof Error ? error.message : "";
+    const status = details && "providerStatus" in details && typeof details.providerStatus === "number"
+        ? details.providerStatus : null;
+    const code = details && "providerCode" in details ? details.providerCode : null;
+    const type = details && "providerType" in details ? details.providerType : null;
+    const metadata = [...new Set([code, type].filter((value) =>
+        (typeof value === "string" && value.trim()) || typeof value === "number",
+    ))].join(" · ");
+
+    return (
+        <div role="alert" className="mt-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+            <p className="font-medium">
+                {status === null ? t("connectionTestFailedTitle") : t("connectionTestFailedStatus", { status })}
+            </p>
+            <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{message.trim() || t("unknownError")}</p>
+            {metadata && <p className="mt-1 break-all font-mono text-xs">{metadata}</p>}
+        </div>
+    );
+}
+
 // ─── Shared Design Tokens ─────────────────────────────────────────────────────
 
 function CustomBadge() {
@@ -425,7 +452,7 @@ interface ProviderLlmCardProps {
     handleDeleteCustomModel: (providerId: string, modelId: string) => Promise<void>;
     handleDeleteCustomProvider: (providerId: string, displayName: string) => Promise<void>;
     testingProviderId: string | null;
-    providerTestError: string | null;
+    providerTestError: unknown;
     updateSecret: ReturnType<typeof useUpdateProviderSecret>;
     deleteSecret: ReturnType<typeof useDeleteProviderSecret>;
     updateActive: ReturnType<typeof useUpdateActiveLlmSettings>;
@@ -828,11 +855,7 @@ function ProviderLlmCard({
                     <p className="mt-2 xl:mt-3 text-xs xl:text-sm text-stone-400 text-center">{t("apiKeyRequiredToSelect")}</p>
                 )}
 
-                {providerTestError && (
-                    <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-                        {t("testFailed", { error: providerTestError })}
-                    </div>
-                )}
+                {providerTestError != null && <ConnectionTestFailure error={providerTestError} />}
 
                 {updateActive.isError && (
                     <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
@@ -867,7 +890,7 @@ export function SettingsForm() {
     const [addingModelFor, setAddingModelFor] = useState<string | null>(null);
     const [showAddProvider, setShowAddProvider] = useState(false);
     const [testingProviderId, setTestingProviderId] = useState<string | null>(null);
-    const [providerTestErrors, setProviderTestErrors] = useState<Record<string, string>>({});
+    const [providerTestErrors, setProviderTestErrors] = useState<Record<string, unknown>>({});
 
     const isLoading = catalogLoading || activeLoading;
     const isError = catalogError || activeError;
@@ -937,8 +960,7 @@ export function SettingsForm() {
             if (result.ok) {
                 showSuccess(t("testSuccess", { latency: result.latencyMs ?? 0 }));
             }
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } catch (err: any) {
+        } catch (err) {
             console.error("Connection test failed:", err);
         }
     };
@@ -957,10 +979,8 @@ export function SettingsForm() {
             if (result.ok) {
                 showSuccess(t("testSuccess", { latency: result.latencyMs ?? 0 }));
             }
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } catch (err: any) {
-            const message = err?.message || t("unknownError");
-            setProviderTestErrors((prev) => ({ ...prev, [providerId]: message }));
+        } catch (err) {
+            setProviderTestErrors((prev) => ({ ...prev, [providerId]: err }));
             console.error("Provider connection test failed:", err);
         } finally {
             setTestingProviderId(null);
@@ -1067,12 +1087,7 @@ export function SettingsForm() {
                                 isPending={testConnection.isPending}
                             />
                         </div>
-                        {testConnection.isError && (
-                            <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-                                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                                {t("testFailed", { error: (testConnection.error as any)?.message || t("unknownError") })}
-                            </div>
-                        )}
+                        {testConnection.isError && <ConnectionTestFailure error={testConnection.error} />}
                     </div>
                 </div>
             ) : (

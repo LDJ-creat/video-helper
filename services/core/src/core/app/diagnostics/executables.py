@@ -13,16 +13,18 @@ from core.contracts.health import DependencyProbe
 
 
 _DEFAULT_TIMEOUT_S = 2.0
+# macOS cold starts can take over 16 seconds while loading bundled libraries.
+_YT_DLP_TIMEOUT_S = 30.0
 
 
-def _run_version_command(args: list[str]) -> str:
+def _run_version_command(args: list[str], *, timeout_s: float) -> str:
     completed = subprocess.run(
         args,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        timeout=_DEFAULT_TIMEOUT_S,
-        check=False,
+        timeout=timeout_s,
+        check=True,
     )
     return (completed.stdout or "").strip()
 
@@ -77,6 +79,7 @@ def _check_executable(
     version_parser: Callable[[str], str | None],
     missing_actions: list[str],
     not_executable_actions: list[str],
+    timeout_s: float = _DEFAULT_TIMEOUT_S,
 ) -> DependencyProbe:
     # IMPORTANT: never expose absolute paths from `shutil.which()`.
     resolved = _resolve_executable(executable)
@@ -86,10 +89,11 @@ def _check_executable(
             version=None,
             message=f"{display_name} is missing",
             actions=list(missing_actions),
+            state="missing",
         )
 
     try:
-        output = _run_version_command([resolved, *version_args])
+        output = _run_version_command([resolved, *version_args], timeout_s=timeout_s)
         version = version_parser(output)
         return DependencyProbe(ok=True, version=version, message=None, actions=[])
     except (PermissionError, OSError):
@@ -99,13 +103,15 @@ def _check_executable(
             version=None,
             message=f"{display_name} is not executable",
             actions=list(not_executable_actions),
+            state="failed",
         )
     except subprocess.TimeoutExpired:
         return DependencyProbe(
             ok=False,
             version=None,
             message=f"{display_name} probe timed out",
-            actions=list(not_executable_actions),
+            actions=[f"Retry shortly. If {display_name} keeps timing out, check the application logs."],
+            state="timeout",
         )
     except Exception:
         # Best-effort: never leak stacktrace/paths.
@@ -114,6 +120,7 @@ def _check_executable(
             version=None,
             message=f"{display_name} probe failed",
             actions=list(not_executable_actions),
+            state="failed",
         )
 
 
@@ -155,4 +162,5 @@ def check_yt_dlp() -> DependencyProbe:
         version_parser=_parse_ytdlp_version,
         missing_actions=["Install yt-dlp and add it to PATH"],
         not_executable_actions=["Ensure yt-dlp is executable and allowed by OS policies"],
+        timeout_s=_YT_DLP_TIMEOUT_S,
     )

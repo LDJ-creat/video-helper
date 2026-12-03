@@ -90,7 +90,7 @@ uv run python scripts\build_backend.py
 - （可选）`yt-dlp`
 
 > [!NOTE]
-> CI 环境下会先安装/下载 ffmpeg 与 yt-dlp，使其能被脚本从 PATH 发现并打入安装包。
+> CI 会为 macOS 解压官方 `yt-dlp_macos.zip` 到仓库根目录的 `_ci/ytdlp/macos/`，再将整套可执行文件与依赖打入安装包。本地验证 macOS 打包时也使用这个目录，保留 ZIP 内的 `yt-dlp_macos` 和 `_internal/`。其他平台沿用从 PATH 查找并复制可执行文件的方式。
 
 产物：`apps/desktop/resources/backend/backend.exe`（及所有依赖文件）
 
@@ -252,26 +252,7 @@ Cannot find source directory "../web/.next/standalone"
 
 ## 🤖 GitHub Actions 多平台构建与发布
 
-仓库已提供 GitHub Actions 工作流用于 **Windows/macOS/Linux** 标准构建：
-- 工作流文件：`.github/workflows/desktop-build-release.yml`
-- 触发方式：
-	- 手动触发（仅构建并上传 Artifacts，不自动发 Release）：在 GitHub -> Actions -> 选择 `desktop-build-release` -> Run workflow
-	- 推送 tag 触发（构建 + 自动创建 GitHub Release 并上传安装包）：push `v*` tag
-
-### 发布一个版本（推荐流程）
-
-1. 更新版本号（至少更新 `apps/desktop/package.json` 的 `version`）
-2. 创建并推送 tag：
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-3. 等待 Actions 全部通过后，在 GitHub -> Releases 会看到自动创建的 Release，并包含：
-	 - Windows：`Video Helper Setup *.exe`
-	 - macOS：`.dmg` / `.zip`
-	 - Linux：`.AppImage` / `.tar.gz`
+在 GitHub Actions 手动运行 [desktop-build](../../.github/workflows/desktop-build.yml)，可构建并下载 Windows、macOS 和 Linux 测试包。正式发布的版本更新、构建验收、tag、GitHub Release 和 GHCR 流程见 [Video Helper 发布指南](../../docs/releasing.md)。
 
 > [!TIP]
 > macOS 产物默认是未签名/未公证的，用户首次运行可能需要在系统安全设置中允许打开；如需更顺滑的安装体验，需要后续补 Apple 签名与公证流程。

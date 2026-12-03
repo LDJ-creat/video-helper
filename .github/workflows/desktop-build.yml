@@ -216,11 +216,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p _ci/ytdlp
-          curl -fsSL -o _ci/ytdlp/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos
-          chmod +x _ci/ytdlp/yt-dlp
-          echo "$PWD/_ci/ytdlp" >> "$GITHUB_PATH"
-          _ci/ytdlp/yt-dlp --version
+          mkdir -p _ci/ytdlp/macos
+          curl -fsSL -o _ci/ytdlp/yt-dlp_macos.zip https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip
+          unzip -oq _ci/ytdlp/yt-dlp_macos.zip -d _ci/ytdlp/macos
+          _ci/ytdlp/macos/yt-dlp_macos --version
 
       - name: Download Windows ffmpeg
         if: runner.os == 'Windows'
@@ -337,6 +336,17 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: pnpm -C apps/desktop exec -- electron-builder --dir --publish=never
+
+      - name: Verify bundled yt-dlp (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for launcher in apps/desktop/release/mac*/Video\ Helper.app/Contents/Resources/backend/_internal/yt-dlp; do
+            test -x "$launcher"
+            version="$("$launcher" --version)"
+            test "$version" = "$(_ci/ytdlp/macos/yt-dlp_macos --version)"
+          done
 
       - name: Prepare local smoke fixture (mp4)
         env:
