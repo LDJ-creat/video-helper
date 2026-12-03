@@ -90,7 +90,7 @@ uv run python scripts\build_backend.py
 - （可选）`yt-dlp`
 
 > [!NOTE]
-> CI 环境下会先安装/下载 ffmpeg 与 yt-dlp，使其能被脚本从 PATH 发现并打入安装包。
+> CI 会为 macOS 解压官方 `yt-dlp_macos.zip` 到仓库根目录的 `_ci/ytdlp/macos/`，再将整套可执行文件与依赖打入安装包。本地验证 macOS 打包时也使用这个目录，保留 ZIP 内的 `yt-dlp_macos` 和 `_internal/`。其他平台沿用从 PATH 查找并复制可执行文件的方式。
 
 产物：`apps/desktop/resources/backend/backend.exe`（及所有依赖文件）
 

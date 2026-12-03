@@ -111,7 +111,7 @@ data: {"eventId":"13","tsMs":1738030000456,"jobId":"...","projectId":"...","stag
 ```
 
 ## 项目级接口
- - 健康检查接口：用于前端判断服务可用性、依赖是否就绪（例如 ffmpeg/yt-dlp/模型可用性）。
+- `GET /api/v1/health` 返回服务状态和 FFmpeg、yt-dlp 的依赖检测结果。首次请求启动后台 yt-dlp 检测，检测期间 `dependencies.ytDlp.state` 为 `pending`，`ready` 为 `false`。客户端可短轮询，直到检测完成。失败时可用 `state` 区分 `missing`（缺失）、`timeout`（超时）和 `failed`（执行失败）。
 
 ## 业务逻辑接口
 

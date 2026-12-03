@@ -15,6 +15,7 @@ import { useState } from "react";
 export function HealthBanner() {
     const { data, isLoading, error } = useHealthQuery();
     const [dismissed, setDismissed] = useState(false);
+    const ytDlpPending = data?.dependencies.ytDlp?.state === "pending";
 
     // Don't show if dismissed or if healthy and no issues
     if (dismissed || (data?.status === "ok" && !error)) {
@@ -22,13 +23,13 @@ export function HealthBanner() {
     }
 
     // Loading state
-    if (isLoading) {
+    if (isLoading || (!error && ytDlpPending && data?.dependencies.ffmpeg?.ok)) {
         return (
             <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex items-center gap-3">
                     <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-600 dark:border-zinc-700 dark:border-t-zinc-400" />
                     <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        检查系统依赖...
+                        {ytDlpPending ? "正在检测 yt-dlp…" : "检查系统依赖..."}
                     </p>
                 </div>
             </div>
@@ -87,7 +88,10 @@ export function HealthBanner() {
         return null;
     }
 
-    const variant = data.ready ? "warning" : "error";
+    const variant = data.ready || issues.every((issue) => issue.state === "timeout") ? "warning" : "error";
+    const title = issues.every((issue) => issue.state === "missing")
+        ? "系统依赖缺失"
+        : "系统依赖检测未通过";
 
     return (
         <div
@@ -121,12 +125,12 @@ export function HealthBanner() {
                                 : "text-yellow-900 dark:text-yellow-100"
                                 }`}
                         >
-                            {variant === "error" ? "系统依赖缺失" : "部分功能受限"}
+                            {title}
                         </p>
                         <div className="mt-2 space-y-2">
-                            {issues.map((issue, index) => (
+                            {issues.map((issue) => (
                                 <div
-                                    key={index}
+                                    key={issue.name}
                                     className={`text-sm ${variant === "error"
                                         ? "text-red-700 dark:text-red-300"
                                         : "text-yellow-700 dark:text-yellow-300"
@@ -139,6 +143,7 @@ export function HealthBanner() {
                                     )}
                                 </div>
                             ))}
+                            {ytDlpPending && <p className="text-sm">正在检测 yt-dlp…</p>}
                         </div>
                     </div>
                 </div>
@@ -163,6 +168,7 @@ type Issue = {
     name: string;
     suggestion: string;
     message?: string;
+    state?: DependencyPayload["state"];
 };
 
 function collectIssues(health: HealthCheck): Issue[] {
@@ -174,11 +180,13 @@ function collectIssues(health: HealthCheck): Issue[] {
     ];
 
     for (const [name, dep, suggestion] of deps) {
-        if (dep && dep.ok === false) {
+        if (dep && !dep.ok && dep.state !== "pending") {
+            const timedOut = dep.state === "timeout";
             issues.push({
                 name,
-                suggestion: dep.actions?.[0] || suggestion,
-                message: dep.message ?? undefined,
+                suggestion: timedOut ? "请稍后刷新。若持续超时，请查看应用日志。" : dep.actions?.[0] || suggestion,
+                message: timedOut ? "启动检测超时" : dep.message ?? undefined,
+                state: dep.state,
             });
         }
     }

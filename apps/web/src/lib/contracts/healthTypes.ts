@@ -7,6 +7,7 @@ export type DependencyPayload = {
     version: string | null;
     message: string | null;
     actions: string[];
+    state?: "pending" | "missing" | "timeout" | "failed";
 };
 
 export type HealthStatus = "ok" | "degraded" | (string & {});
