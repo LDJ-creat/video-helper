@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import time
 import logging
@@ -13,11 +14,63 @@ from core.llm.http_headers import http_header_value_error
 from core.llm.openai_compat_url import resolve_openai_compat_chat_endpoint
 
 logger = logging.getLogger(__name__)
+_MAX_PROVIDER_ERROR_BYTES = 16 * 1024
 
 
 @dataclass(frozen=True)
 class LLMActiveTestError(RuntimeError):
 	reason: str
+	message: str | None = None
+	provider_status: int | None = None
+	provider_code: str | int | None = None
+	provider_type: str | None = None
+
+
+def _provider_http_error(response: httpx.Response, reason: str) -> LLMActiveTestError:
+	status = response.status_code
+	fallback = LLMActiveTestError(reason, f"Provider returned HTTP {status}", status)
+	content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+	if content_type in {"text/html", "application/xhtml+xml"}:
+		return fallback
+
+	body = bytearray()
+	try:
+		for chunk in response.iter_bytes():
+			body.extend(chunk[: _MAX_PROVIDER_ERROR_BYTES + 1 - len(body)])
+			if len(body) > _MAX_PROVIDER_ERROR_BYTES:
+				return fallback
+	except httpx.RequestError:
+		# Preserve the HTTP status even when an upstream proxy stalls after sending headers.
+		return fallback
+
+	text = body.decode(response.encoding or "utf-8", errors="replace").strip()
+	if not text or text.lower().startswith(("<!doctype html", "<html", "<head", "<body")):
+		return fallback
+
+	try:
+		payload = json.loads(text)
+	except ValueError:
+		return LLMActiveTestError(reason, text, status)
+
+	if not isinstance(payload, dict):
+		return LLMActiveTestError(reason, payload, status) if isinstance(payload, str) and payload.strip() else fallback
+
+	error = payload.get("error")
+	if isinstance(error, dict):
+		payload = error
+	elif isinstance(error, str) and error.strip():
+		return LLMActiveTestError(reason, error, status)
+
+	message = payload.get("message")
+	code = payload.get("code")
+	error_type = payload.get("type")
+	return LLMActiveTestError(
+		reason=reason,
+		message=message if isinstance(message, str) and message.strip() else fallback.message,
+		provider_status=status,
+		provider_code=code if type(code) in (str, int) else None,
+		provider_type=error_type if isinstance(error_type, str) else None,
+	)
 
 
 def _hash_secret(text: str) -> str:
@@ -178,13 +231,19 @@ def run_llm_connectivity_test(
 				# This avoids waiting for the full response body (reasoning models can
 				# take 10+ seconds to complete generation, but connectivity is confirmed
 				# as soon as the first byte arrives).
-				status: int = 0
+				failure = None
 				with client.stream("POST", url, json=payload) as stream:
 					status = stream.status_code
-					# Read just the first chunk to confirm the connection works.
-					# For error responses (4xx/5xx) the body may be empty, which is fine.
-					for _ in stream.iter_bytes():
-						break
+					if status < 400:
+						for _ in stream.iter_bytes():
+							break
+					elif status < 500 or attempt == _MAX_RETRIES:
+						reason = {
+							401: "invalid_credentials",
+							403: "invalid_credentials",
+							404: "model_not_found",
+						}.get(status, "provider_unavailable")
+						failure = _provider_http_error(stream, reason)
 				elapsed_ms = int((time.perf_counter() - _t_client) * 1000)
 				logger.info(
 					"LLM connectivity test response host=%s status=%s elapsed_ms=%s (streaming, first-chunk) attempt=%s",
@@ -207,7 +266,7 @@ def run_llm_connectivity_test(
 					type(e).__name__,
 					str(e),
 				)
-				raise LLMActiveTestError(reason="provider_unavailable") from e
+				raise LLMActiveTestError("provider_unavailable", "Timed out waiting for the provider to respond.") from e
 			except httpx.ConnectTimeout as e:
 				elapsed_ms = int((time.perf_counter() - _t_client) * 1000)
 				logger.error(
@@ -219,7 +278,7 @@ def run_llm_connectivity_test(
 					type(e).__name__,
 					str(e),
 				)
-				raise LLMActiveTestError(reason="provider_unavailable") from e
+				raise LLMActiveTestError("provider_unavailable", "Timed out connecting to the provider.") from e
 			except httpx.TimeoutException as e:
 				elapsed_ms = int((time.perf_counter() - _t_client) * 1000)
 				logger.error(
@@ -231,7 +290,7 @@ def run_llm_connectivity_test(
 					type(e).__name__,
 					str(e),
 				)
-				raise LLMActiveTestError(reason="provider_unavailable") from e
+				raise LLMActiveTestError("provider_unavailable", "The request to the provider timed out.") from e
 			except httpx.RequestError as e:
 				elapsed_ms = int((time.perf_counter() - _t_client) * 1000)
 				logger.error(
@@ -243,25 +302,12 @@ def run_llm_connectivity_test(
 					type(e).__name__,
 					str(e),
 				)
-				raise LLMActiveTestError(reason="provider_unavailable") from e
+				raise LLMActiveTestError("provider_unavailable", f"Could not connect to the provider ({type(e).__name__}).") from e
 
-			# Non-retryable: 4xx errors exit immediately.
-			if status == 401:
-				raise LLMActiveTestError(reason="invalid_credentials")
-			if status == 403:
-				raise LLMActiveTestError(reason="invalid_credentials")
-			if status == 404:
-				raise LLMActiveTestError(reason="model_not_found")
-			if 400 <= status < 500:
-				raise LLMActiveTestError(reason="provider_unavailable")
-
-			# 5xx: retry if attempts remain.
-			if status >= 500 and attempt < _MAX_RETRIES:
-				continue
-
-			# 5xx exhausted, or success.
+			if failure is not None:
+				raise failure
 			if status >= 500:
-				raise LLMActiveTestError(reason="provider_unavailable")
+				continue
 
 			return max(0, int((time.perf_counter() - _t_client) * 1000))
 

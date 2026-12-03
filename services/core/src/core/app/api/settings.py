@@ -548,18 +548,26 @@ def _llm_connectivity_test_response(
 		)
 	except LLMActiveTestError as e:
 		status = 400 if e.reason in {"invalid_credentials", "model_not_found", "invalid_api_key"} else 503
-		msg = {
+		msg = e.message or {
 			"invalid_credentials": "Invalid credentials",
 			"invalid_api_key": "API key contains invalid characters",
 			"model_not_found": "Model not found",
 			"provider_unavailable": "Provider unavailable",
 		}.get(e.reason, "Provider unavailable")
+		details: dict[str, str | int] = {"reason": e.reason}
+		for field, value in (
+			("providerStatus", e.provider_status),
+			("providerCode", e.provider_code),
+			("providerType", e.provider_type),
+		):
+			if value is not None:
+				details[field] = value
 		return JSONResponse(
 			status_code=status,
 			content=build_error_envelope(
 				code=ErrorCode.VALIDATION_ERROR,
 				message=msg,
-				details={"reason": e.reason},
+				details=details,
 				request_id=getattr(request.state, "request_id", None),
 			),
 		)

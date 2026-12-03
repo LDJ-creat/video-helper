@@ -33,6 +33,8 @@
         "testing": "测试中...",
         "testSuccess": "连接测试成功！延迟: {latency}ms",
         "testFailed": "连接测试失败: {error}",
+        "connectionTestFailedTitle": "连接测试失败",
+        "connectionTestFailedStatus": "连接测试失败（上游 HTTP {status}）",
         "expandProvider": "展开配置",
         "collapseProvider": "收起配置",
         "availableProviders": "可用的模型提供方",

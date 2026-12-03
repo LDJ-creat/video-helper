@@ -33,6 +33,8 @@
         "testing": "Testing...",
         "testSuccess": "Connection successful! Latency: {latency}ms",
         "testFailed": "Connection test failed: {error}",
+        "connectionTestFailedTitle": "Connection test failed",
+        "connectionTestFailedStatus": "Connection test failed (upstream HTTP {status})",
         "expandProvider": "Expand",
         "collapseProvider": "Collapse",
         "availableProviders": "Available Model Providers",
